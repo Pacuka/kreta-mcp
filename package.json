@@ -10,6 +10,7 @@
     "start": "node src/index.mjs",
     "fake": "node fake/fake-kreta.mjs",
     "login": "node src/login.mjs",
+    "login:parent": "node src/login.mjs --parent",
     "check": "node src/check.mjs",
     "test": "node --test"
   },

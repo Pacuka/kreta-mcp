@@ -15,16 +15,32 @@ export const PATHS = {
 };
 
 export const IDP = 'https://idp.e-kreta.hu';
-// The official student app's id: KRÉTA has no public client registration.
-export const CLIENT_ID = 'kreta-ellenorzo-student-mobile-ios';
-export const REDIRECT_URI = 'https://mobil.e-kreta.hu/ellenorzo-student/prod/oauthredirect';
-export const TOKEN_FILE = join(homedir(), '.config', 'kreta-mcp', 'live.token.json');
+const tokenFile = (name) => join(homedir(), '.config', 'kreta-mcp', name);
+// The official apps' ids: KRÉTA has no public client registration.
+export const ACCOUNTS = {
+  student: {
+    role: 'Tanulo',
+    clientId: 'kreta-ellenorzo-student-mobile-ios',
+    redirectUri: 'https://mobil.e-kreta.hu/ellenorzo-student/prod/oauthredirect',
+    file: tokenFile('live.token.json'),
+  },
+  parent: {
+    role: 'Gondviselo',
+    clientId: 'kreta-ellenorzo-guardian-mobile-android',
+    redirectUri: 'https://mobil.e-kreta.hu/ellenorzo-guardian/prod/oauthredirect',
+    file: tokenFile('parent.token.json'),
+  },
+};
 
 const TIMEOUT = 30_000;
-const LOGIN_AGAIN = 'Lejárt a KRÉTA-belépés. Lépj be újra: npm run login (a kreta-mcp mappában).';
+const LOGIN_AGAIN = 'Lejárt vagy érvénytelen a KRÉTA-belépés. Lépj be újra a kreta-mcp mappában: npm run login (szülőként: npm run login:parent).';
 
 export function config(env = process.env) {
-  if (env.KRETA_MODE !== 'fake') return { mode: 'live' };
+  if (env.KRETA_MODE !== 'fake') {
+    const account = env.KRETA_ACCOUNT ?? 'student';
+    if (!Object.hasOwn(ACCOUNTS, account)) throw new Error('A KRETA_ACCOUNT értéke student vagy parent lehet.');
+    return { mode: 'live', account };
+  }
   const host = env.KRETA_FAKE_HOST ?? 'http://127.0.0.1:8765';
   if (!['127.0.0.1', 'localhost'].includes(new URL(host).hostname)) {
     throw new Error('A kamu szerver csak ezen a gépen futhat (127.0.0.1).');
@@ -56,7 +72,7 @@ export async function requestToken(idp, form) {
   return body;
 }
 
-export async function saveTokens(tokens, file = TOKEN_FILE) {
+export async function saveTokens(tokens, file) {
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   const tmp = `${file}.${process.pid}.tmp`;
   await writeFile(tmp, JSON.stringify({ access_token: tokens.access_token, refresh_token: tokens.refresh_token }), { mode: 0o600 });
@@ -67,7 +83,7 @@ async function loadTokens(file) {
   try {
     return JSON.parse(await readFile(file, 'utf8'));
   } catch (e) {
-    if (e.code === 'ENOENT') throw new Error('Még nincs belépés. Futtasd: npm run login (a kreta-mcp mappában).');
+    if (e.code === 'ENOENT') throw new Error('Még nincs belépés. Futtasd a kreta-mcp mappában: npm run login (szülőként: npm run login:parent).');
     throw new Error('Sérült a mentett belépés. Lépj be újra: npm run login');
   }
 }
@@ -95,9 +111,10 @@ async function withLock(file, fn) {
 }
 
 export class Kreta {
-  constructor(cfg = config(), tokenFile = TOKEN_FILE) {
+  constructor(cfg = config(), file) {
     this.cfg = cfg;
-    this.tokenFile = tokenFile;
+    this.account = ACCOUNTS[cfg.account ?? 'student'];
+    this.tokenFile = file ?? this.account.file;
     this.fakeToken = null;
   }
 
@@ -116,7 +133,7 @@ export class Kreta {
       const saved = await loadTokens(this.tokenFile);
       if (saved.access_token !== rejected) return saved.access_token; // someone else refreshed it
       const fresh = await requestToken(IDP, {
-        grant_type: 'refresh_token', refresh_token: saved.refresh_token, client_id: CLIENT_ID,
+        grant_type: 'refresh_token', refresh_token: saved.refresh_token, client_id: this.account.clientId,
       });
       await saveTokens({ ...fresh, refresh_token: fresh.refresh_token ?? saved.refresh_token }, this.tokenFile);
       return fresh.access_token;

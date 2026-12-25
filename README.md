@@ -1,15 +1,15 @@
 # KRÉTA MCP
 
-Ezzel a Claude (vagy más, MCP-t ismerő AI) meg tudja nézni a **saját** KRÉTA-adataidat, és segít a tanulásban:
+Ezzel a Claude (vagy más, MCP-t ismerő AI) meg tudja nézni a saját (vagy szülőként a gyereked) KRÉTA-adatait, és segít a tanulásban:
 
 - „Miből állok a legrosszabbul?”
 - „Hány ötös kell, hogy 3,5 fölött legyek matekból?”
 - „Milyen dogáim lesznek a jövő héten? Csinálj hozzájuk tanulási tervet!”
 
-**Csak olvas:** nincs benne olyan funkció, ami bármit módosítana a KRÉTA-ban. Csak diákfiókkal működik.
+**Csak olvas:** nincs benne olyan funkció, ami bármit módosítana a KRÉTA-ban. Diák- és szülői fiókkal használható, tanárival nem.
 
 > Nem hivatalos program, nincs kapcsolata a KRÉTA fejlesztőivel vagy üzemeltetőivel. A belépéshez a hivatalos
-> diákapp azonosítóját használja, mert nem ismert, hogy lehetne sajátot kérni. A KRÉTA változása miatt bármikor
+> diák- és szülői app azonosítóját használja, mert nem ismert, hogy lehetne sajátot kérni. A KRÉTA változása miatt bármikor
 > elromolhat. Mindenki a saját felelősségére használja.
 
 ## Mit lát az AI?
@@ -45,12 +45,15 @@ Bekötés a Claude Code-ba (a mappa teljes útvonalával):
 claude mcp add kreta -- node /a/mappa/helye/kreta-mcp/src/index.mjs
 ```
 
+Szülőként a belépés: `npm run login:parent`, a bekötésnél pedig kell még: `-e KRETA_ACCOUNT=parent`. Egy belépés egy
+gyerek adatait látja.
+
 Ellenőrzés: az `npm run check` csak darabszámokat és mezőneveket ír ki, a jegyeidet nem.
 
 ## A belépésed
 
-A belépés a saját gépedre kerül, a felhasználói mappádon belül a `.config/kreta-mcp/live.token.json` fájlba. **Ezt soha
-ne küldd el senkinek**, mert ezzel más is elérné a KRÉTA-fiókodat. Ha már nem kell a program, töröld a fájlt.
+A belépés a saját gépedre kerül, a felhasználói mappádon belül a `.config/kreta-mcp` mappába. **Ezt soha
+ne küldd el senkinek**, mert ezzel más is elérné a KRÉTA-fiókodat. Ha már nem kell a program, töröld ezt a mappát.
 
 ## Kipróbálás kitalált adatokkal
 

@@ -35,6 +35,15 @@ test('tokens can only go to KRÉTA or this computer', () => {
   assert.equal(schoolHost('kamu'), 'https://kamu.e-kreta.hu');
 });
 
+test('student and parent logins are kept apart', () => {
+  const student = new Kreta(config({}));
+  const parent = new Kreta(config({ KRETA_ACCOUNT: 'parent' }));
+  assert.match(student.account.clientId, /student/);
+  assert.match(parent.account.clientId, /guardian/);
+  assert.notEqual(student.tokenFile, parent.tokenFile);
+  assert.throws(() => config({ KRETA_ACCOUNT: 'teacher' }));
+});
+
 test('live: parallel calls refresh once, new token is saved privately', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'kreta-mcp-'));
   const file = join(dir, 'live.token.json');

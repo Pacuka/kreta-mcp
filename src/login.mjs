@@ -4,8 +4,10 @@ import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline/promises';
-import { claims, CLIENT_ID, IDP, REDIRECT_URI, requestToken, saveTokens } from './kreta.mjs';
+import { ACCOUNTS, claims, IDP, requestToken, saveTokens } from './kreta.mjs';
 
+const parent = process.argv.includes('--parent');
+const account = parent ? ACCOUNTS.parent : ACCOUNTS.student;
 const random = (n) => randomBytes(n).toString('base64url');
 const verifier = random(32);
 const state = random(16);
@@ -17,12 +19,12 @@ url.search = new URLSearchParams({
   code_challenge_method: 'S256',
   code_challenge: createHash('sha256').update(verifier).digest('base64url'),
   scope: 'openid offline_access kreta-ellenorzo-webapi.public',
-  redirect_uri: REDIRECT_URI,
-  client_id: CLIENT_ID,
+  redirect_uri: account.redirectUri,
+  client_id: account.clientId,
   state,
 });
 
-console.log(`1. Lépj be a KRÉTA oldalán. Ha nem nyílt meg magától a böngésző, ez a cím:\n\n${url}\n`);
+console.log(`1. Lépj be a KRÉTA oldalán ${parent ? 'szülői' : 'diák'} fiókkal. Ha nem nyílt meg magától a böngésző, ez a cím:\n\n${url}\n`);
 const [open, ...args] = { win32: ['rundll32', 'url.dll,FileProtocolHandler'], darwin: ['open'] }[process.platform] ?? ['xdg-open'];
 spawn(open, [...args, String(url)], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
 console.log('2. Belépés után egy üres vagy hibás oldalra jutsz. Ez rendben van.');
@@ -39,11 +41,11 @@ try {
     grant_type: 'authorization_code',
     code: back.searchParams.get('code'),
     code_verifier: verifier,
-    redirect_uri: REDIRECT_URI,
-    client_id: CLIENT_ID,
+    redirect_uri: account.redirectUri,
+    client_id: account.clientId,
   });
-  if (claims(tokens.access_token).role !== 'Tanulo') throw new Error('Ez a verzió csak diákfiókkal működik.');
-  await saveTokens(tokens);
+  if (claims(tokens.access_token).role !== account.role) throw new Error(`Ez nem ${parent ? 'szülői' : 'diák'} fiók. Diákként: npm run login, szülőként: npm run login:parent`);
+  await saveTokens(tokens, account.file);
   console.log('Kész, sikerült a belépés.');
 } catch (e) {
   console.error(e.message);
