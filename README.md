@@ -23,8 +23,9 @@ Diák- és szülői fiókkal használható, tanárival nem.
 | Hiányzások, késések, feljegyzések | ✓ | ✓ |
 | E-ügyintézés: az ügyek típusa, állapota és a döntés | | ✓ |
 | Hiányzás igazolása: az AI előkészíti, a szülő küldi be | | ✓ |
+| Üzenet egy tanárnak: az AI megírja, a szülő küldi el | | ✓ |
 
-Nem tud üzenetet olvasni vagy küldeni, fogadóórára jelentkezni, és semmi mást sem tud módosítani a KRÉTA-ban.
+Nem tud beérkezett üzenetet olvasni, fogadóórára jelentkezni, és semmi mást sem tud módosítani a KRÉTA-ban.
 
 ## Hogyan működik?
 
@@ -33,20 +34,22 @@ Nem tud üzenetet olvasni vagy küldeni, fogadóórára jelentkezni, és semmi m
    adatlekérésnél viszont `kreta-mcp` néven mutatkozik be, nem adja ki magát a hivatalos appnak.
 3. Az AI csak a fenti funkciókat hívhatja meg. A választ a program előbb megszűri, és csak a szükséges mezőket adja tovább.
 
-### Hiányzás igazolása
+### Hiányzás igazolása és üzenet a tanárnak
 
-Ez az egyetlen dolog, ami az iskolához is eljut, ezért két lépésből áll:
+Csak ez a kettő jut el az iskolához, ezért mindkettő két lépésből áll:
 
-1. Szülőként megkéred az AI-t, például: „Készíts gondviselői igazolást keddre, mert beteg volt.” Ez csak egy vázlatot ment a
-   gépre.
-2. A szülő a `kreta-mcp` mappában elindítja: `npm run submit`. Itt látja a tanuló nevét, a típust, az időszakot és az
-   indoklást. Az igazolás csak akkor megy el, ha beírja, hogy `KÜLDÉS`.
+1. Szülőként megkéred az AI-t, például: „Készíts gondviselői igazolást keddre, mert beteg volt.” Vagy: „Írd meg Kovács
+   Annának, hogy Pistike holnap hiányozni fog.” Ez csak egy vázlatot ment a gépre.
+2. A szülő a `kreta-mcp` mappában elindítja: `npm run submit`. Itt átnézi a teljes szöveget és
+   minden adatot. Csak akkor megy el, ha beírja, hogy `KÜLDÉS`.
 
 Az AI-nak nincs olyan funkciója, amivel ő maga beküldhetné. Az orvosi, hivatalos, szolgáltatói és kikérő igazoláshoz fájl is
 kell, ezt a beküldésnél kéri a program, az AI nem kapja meg. A vázlat egy nap után lejár. Ha a KRÉTA nem válaszol, a program
 nem küldi újra magától, hanem szól, hogy nézd meg az ügyek listáját.
 
-**Igazolást csak a gyermek szülője vagy más törvényes képviselője küldhet be, a saját fiókjával.**
+Egy üzenet egy tanárnak mehet, csatolmány nélkül, és elküldés után nem vonható vissza.
+
+**Igazolást és üzenetet csak a gyermek szülője vagy más törvényes képviselője küldhet be, a saját fiókjával.**
 
 ## Mit lát az AI?
 
@@ -54,8 +57,8 @@ nem küldi újra magától, hanem szól, hogy nézd meg az ügyek listáját.
 | --- | --- |
 | jegyek, átlagok | jelszó, belépési token |
 | órarend, tanórák témája | név, születési adatok, lakcím |
-| házi feladatok, dolgozatok | üzenetek |
-| hiányzások, feljegyzések | a tanárok neve külön adatként |
+| házi feladatok, dolgozatok | a KRÉTA-ban lévő üzenetek |
+| hiányzások, feljegyzések | a tanárok neve külön adatként (kivétel: üzenet címzettje) |
 | az ügyek állapota és döntése | az ügyek indoklása, csatolmányai, a tanuló azonosítója |
 
 A tanárok által írt szövegekben (például a feljegyzésekben) lehetnek nevek. **Amit az AI lekér, az eljut az AI

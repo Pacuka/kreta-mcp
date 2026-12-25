@@ -1,5 +1,5 @@
 // KRÉTA access. Data is read only from the paths listed in PATHS and
-// ADMIN_PATHS. upload() and submitCase() are for submit.mjs, never for the AI.
+// ADMIN_PATHS. upload() and send() are for submit.mjs, never for the AI.
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -20,7 +20,12 @@ const ADMIN_PATHS = {
   caseTypes: '/api/v1/adatszotarak/kerelemtipusok',
   child: '/api/v1/kreta/gyerekemadatok',
   cases: '/api/v1/ugy/kerelmek',
+  recipientTypes: '/api/v1/adatszotarak/cimzetttipusok',
+  allowedRecipients: '/api/v1/kommunikacio/cimezhetotipusok',
+  teachers: '/api/v1/kreta/alkalmazottak/tanar',
+  messageLimit: '/api/v1/kommunikacio/uzenetek/kuldhetok/korlat',
 };
+const SEND_PATHS = { case: ADMIN_PATHS.cases, message: '/api/v1/kommunikacio/uzenetek' };
 const ADMIN = 'https://eugyintezes.e-kreta.hu';
 
 export const IDP = 'https://idp.e-kreta.hu';
@@ -170,7 +175,7 @@ export class Kreta {
     this.#parentOnly();
     if (!Object.hasOwn(ADMIN_PATHS, what)) throw new Error('Ismeretlen adat.');
     const body = await this.#read(ADMIN_PATHS[what], query, true);
-    if (what === 'child' ? !body?.vezetekNev : !Array.isArray(body)) throw new Error('A KRÉTA váratlan választ adott.');
+    if (what === 'child' ? !body?.vezetekNev : what === 'messageLimit' ? !body : !Array.isArray(body)) throw new Error('A KRÉTA váratlan választ adott.');
     return body;
   }
 
@@ -198,16 +203,16 @@ export class Kreta {
     }).catch(() => null);
     const json = res?.ok ? await res.json().catch(() => null) : null;
     const id = json?.fajlAzonosito ?? json?.fajlId;
-    if (!id) throw new Error('Nem sikerült feltölteni a fájlt. Az igazolást nem küldtem el.');
+    if (!id) throw new Error('Nem sikerült feltölteni a fájlt. Az igazolás nem ment el.');
     return String(id);
   }
 
   /** Sent once, never retried. null = no answer, it may have arrived. */
-  async submitCase(body) {
+  async send(what, body) {
     this.#parentOnly();
     try {
-      const res = await fetch(this.#adminHost() + ADMIN_PATHS.cases, {
-        method: 'POST', headers: { ...this.#headers(await this.#token()), 'content-type': 'application/json' },
+      const res = await fetch(this.#adminHost() + SEND_PATHS[what], {
+        method: 'POST', headers: { ...this.#headers(await this.#token()), 'content-type': 'application/json', 'x-uzenet-lokalizacio': 'hu-HU' },
         body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(TIMEOUT),
       });
       return { status: res.status, body: await res.text() };

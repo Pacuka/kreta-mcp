@@ -2,7 +2,7 @@
   "name": "kreta-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "MCP server for students and parents: reads KRÉTA data, drafts absence justifications",
+  "description": "MCP server for students and parents: reads KRÉTA data, drafts absence justifications and messages",
   "license": "AGPL-3.0-only",
   "type": "module",
   "engines": { "node": ">=22" },

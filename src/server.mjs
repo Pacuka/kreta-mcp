@@ -153,8 +153,26 @@ export function createServer(kreta = new Kreta()) {
     const chosen = listed.find((t) => t.code === type);
     if (!chosen) throw new Error(`Nincs ilyen típus. Választható: ${listed.map((t) => t.code).join(', ')}`);
     if (to < from) throw new Error('A záró nap korábbi, mint a kezdő nap.');
-    await c.saveDraft({ mode: kreta.cfg.mode, typeCode: type, from, to, reason: reason.trim() });
+    await c.saveDraft({ kind: 'justification', mode: kreta.cfg.mode, typeCode: type, from, to, reason: reason.trim() });
     return { draftSaved: true, sent: false, type: chosen, from, to, reason: reason.trim(), next: 'npm run submit' };
+  }, false);
+
+  tool('prepare_message', 'Prepares a parent\'s message to ONE teacher as a DRAFT on this computer. It does NOT send anything: '
+    + 'the parent has to check and send it with `npm run submit` in the kreta-mcp folder; tell them so and show them the text. '
+    + 'Only write what the user asked for; never invent facts. Only one draft is kept: a new one replaces the old. '
+    + 'For a past absence that needs justifying use prepare_justification.', {
+    teacher: z.string().min(2).max(100).describe('Name (or part of it) as the user gave it'),
+    subject: z.string().trim().min(1).max(150),
+    text: z.string().trim().min(1).max(4000).describe('Polite Hungarian plain text, in the parent\'s name'),
+  }, async ({ teacher, subject, text }) => {
+    if (/[<>]/.test(subject + text)) throw new Error('A szövegben nem lehet < vagy > jel.');
+    const allowed = await kreta.admin('allowedRecipients');
+    if (!allowed.some((t) => t.kod === 'TANAROK')) throw new Error('Ennél az iskolánál ezzel a fiókkal nem lehet tanárnak új üzenetet írni.');
+    const found = c.findTeachers(await kreta.admin('teachers'), teacher);
+    if (!found.length) throw new Error(`Nincs ilyen nevű tanár: ${teacher}`);
+    if (found.length > 1) throw new Error(`Több tanár is illik rá, kérdezd meg, melyik: ${found.slice(0, 5).map((t) => t.nev).join(', ')}${found.length > 5 ? '…' : ''}`);
+    await c.saveDraft({ kind: 'message', mode: kreta.cfg.mode, teacherId: found[0].kretaAzonosito, subject, text });
+    return { draftSaved: true, sent: false, to: found[0].nev, subject, text, next: 'npm run submit' };
   }, false);
 
   return server;

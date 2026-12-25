@@ -58,7 +58,7 @@ test('the AI can only write a draft, and nothing goes out without the word', asy
   assert.match((await call('prepare_justification', { type: 'X', from: '2026-12-14' })).error, /Nincs ilyen típus/);
   assert.match((await call('prepare_justification', { ...mother, to: '2026-12-01' })).error, /korábbi/);
   assert.equal((await call('prepare_justification', mother)).sent, false);
-  for (const answer of ['', 'igen\n', 'küldés\n']) assert.match((await submit(answer)).out, /Nem küldtem el semmit/);
+  for (const answer of ['', 'igen\n', 'küldés\n']) assert.match((await submit(answer)).out, /Nem ment el semmi/);
   assert.deepEqual(posts(), []);
 });
 
@@ -85,6 +85,27 @@ test('a medical one needs a file; an overlapping case is pointed out', async () 
   assert.match(out, /már van folyamatban lévő igazolás/);
   const [doc] = fake.cases.at(-1).kerelemKotelezoDokumentumLista;
   assert.deepEqual([doc.fajlNev, doc.fajl.ideiglenesFajlAzonosito, doc.tipus.azonosito], ['igazolás.jpg', 'kamu-1', '36']);
+});
+
+test('message: right teacher, sent once, only after the word', async () => {
+  const text = 'Tisztelt Tanárnő!\nPistike holnap hiányozni fog.';
+  const msg = { teacher: 'bela', subject: 'Hiányzás', text };
+  assert.match((await call('prepare_message', { ...msg, teacher: 'kamu tanár' })).error, /Több tanár.*Anna.*Béla/);
+  assert.match((await call('prepare_message', { ...msg, teacher: 'Cecília' })).error, /Nincs ilyen nevű/);
+  assert.match((await call('prepare_message', { ...msg, text: '<b>x</b>' })).error, /nem lehet </);
+  const draft = await call('prepare_message', msg);
+  assert.deepEqual([draft.sent, draft.to], [false, 'Kamu Tanár Béla']);
+  assert.doesNotMatch(JSON.stringify(draft), /2001|71000000000/);
+  assert.match((await submit('igen\n')).out, /Nem ment el semmi/);
+  assert.equal(fake.messages.length, 0);
+  const { code, out } = await submit('KÜLDÉS\n');
+  assert.equal(code, 0, out);
+  assert.match(out, /Kamu Tanár Béla[\s\S]*Pistike holnap hiányozni fog/);
+  assert.match((await submit('KÜLDÉS\n')).out, /Nincs előkészített/);
+  assert.equal(fake.messages.length, 1);
+  const [sent] = fake.messages;
+  assert.deepEqual([sent.targy, sent.szoveg, sent.cimzettLista.length, sent.cimzettLista[0].kretaAzonosito, sent.cimzettLista[0].tipus.kod],
+    ['Hiányzás', text, 1, 2001, 'TANAR']);
 });
 
 test('answers of KRÉTA: accepted, refused, unsure', () => {

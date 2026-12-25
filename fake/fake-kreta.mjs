@@ -68,6 +68,7 @@ const TYPES = [['ORVOSI', 'Orvosi igazolás'], ['GONDVISELOI', 'Gondviselői iga
 const TMGI = { azonosito: 1, kod: 'TMGI', nev: 'Tanulói mulasztás igazolása' };
 
 export function fakeKreta(onRequest = () => {}) {
+  const messages = [];
   const cases = [{
     azonosito: 901, tipus: TMGI, igazolasTipus: TYPES[1], igazoltTavolletKezdeteDatum: '2026-09-22', igazoltTavolletVegeDatum: '2026-09-22',
     indoklas: 'Titkos indok', bekuldesDatum: '2026-09-23T06:00:00Z', tanuloOktatasiAzonosito: '72000000000', statusz: { kod: 'ELFOGADVA' },
@@ -77,6 +78,10 @@ export function fakeKreta(onRequest = () => {}) {
     'adatszotarak/tmgiigazolastipusok': () => TYPES,
     'adatszotarak/kerelemtipusok': () => [TMGI],
     'kreta/gyerekemadatok': () => ({ vezetekNev: 'Kamu', keresztNev: 'Diák', oktatasiAzonosito: 72000000000, osztaly: '9.A' }),
+    'adatszotarak/cimzetttipusok': () => [{ azonosito: 9, kod: 'TANAR', nev: 'Tanár', rovidNev: 'Tanár', leiras: 'Tanár' }],
+    'kommunikacio/cimezhetotipusok': () => [{ azonosito: 1, kod: 'TANAROK' }],
+    'kommunikacio/uzenetek/kuldhetok/korlat': () => ({ isKuldhetoUzenetekSzamaKorlatozvaVan: false, kuldhetoUzenetekSzamaMegMa: 0 }),
+    'kreta/alkalmazottak/tanar': () => ['Kamu Tanár Anna', 'Kamu Tanár Béla'].map((nev, i) => ({ kretaAzonosito: 2000 + i, nev, oktatasiAzonosito: '71000000000' })),
     'ugy/kerelmek': (query) => cases.filter((c) => query.get('isLezartakIs') || c.statusz.kod === 'UJ'),
   };
   const server = createServer((req, res) => {
@@ -91,6 +96,10 @@ export function fakeKreta(onRequest = () => {}) {
       req.on('data', (c) => chunks.push(c)).on('end', () => {
         const body = Buffer.concat(chunks);
         if (url.pathname.endsWith('/ideiglenesfajlok')) return send(200, { fajlAzonosito: 'kamu-1' });
+        if (url.pathname.endsWith('/kommunikacio/uzenetek')) {
+          messages.push(JSON.parse(body));
+          return res.writeHead(200).end();
+        }
         if (!url.pathname.endsWith('/ugy/kerelmek')) return send(404, {});
         const entry = { ...JSON.parse(body), azonosito: 902 + cases.length, statusz: { kod: 'UJ' }, bekuldesDatum: new Date().toISOString() };
         cases.push(entry);
@@ -106,6 +115,7 @@ export function fakeKreta(onRequest = () => {}) {
     return send(200, make(url.searchParams));
   });
   server.cases = cases;
+  server.messages = messages;
   return server;
 }
 

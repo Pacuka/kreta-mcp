@@ -34,7 +34,7 @@ export function plain(html) {
 }
 
 const label = (c) => c?.Leiras || c?.Nev || null;
-const fold = (s) => (s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const fold = (s) => (s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export const matches = (subject, wanted) => !wanted || fold(subject).includes(fold(wanted));
 
 const PERIOD = { evkozi_jegy_ertekeles: 'évközi', felevi_jegy_ertekeles: 'félévi', evvegi_jegy_ertekeles: 'év végi' };

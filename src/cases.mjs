@@ -1,9 +1,10 @@
-// Absence justification (e-ügyintézés, "TMGI" case) the way the official
-// guardian app sends it. The AI only prepares a draft; submit.mjs sends it.
+// Absence justifications (e-ügyintézés, "TMGI" case) and messages to teachers,
+// the way the official apps send them. The AI only prepares a draft;
+// submit.mjs sends it.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { day } from './data.mjs';
+import { day, fold } from './data.mjs';
 
 export const DRAFT_FILE = join(homedir(), '.config', 'kreta-mcp', 'draft.json');
 const DRAFT_MAX_AGE = 24 * 3600_000;
@@ -53,7 +54,21 @@ export function justificationBody({ child, caseType, type, draft, mandatory, oth
   };
 }
 
-export const UNCERTAIN = 'Nem biztos, hogy megérkezett. Nézd meg a KRÉTA-ban az ügyek listáját, mielőtt újra elküldöd!';
+/** Teachers whose name has every word of [wanted]; accents don't matter. */
+export function findTeachers(teachers, wanted) {
+  const words = fold(wanted).split(/\s+/).filter(Boolean);
+  return words.length ? teachers.filter((t) => words.every((w) => fold(t.nev).includes(w))) : [];
+}
+
+export const messageBody = ({ teacher, type, draft }) => ({
+  targy: draft.subject,
+  szoveg: draft.text,
+  elozoUzenetAzonosito: null,
+  cimzettLista: [{ azonosito: teacher.kretaAzonosito, kretaAzonosito: teacher.kretaAzonosito, nev: teacher.nev, tipus: type }],
+  csatolmanyok: [],
+});
+
+export const UNCERTAIN = 'Nem biztos, hogy megérkezett. Nézd meg a KRÉTA-ban az ügyeket vagy az elküldött üzeneteket, mielőtt újra elküldöd!';
 
 /** null = accepted. sent: false = surely refused, so it may be sent again. */
 export function submitError(status, body) {
