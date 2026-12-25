@@ -11,6 +11,11 @@ const queries = {
   homework: { datumTol: addDays(from, -30) },
   exams: {}, absences: {}, notes: {},
 };
+if (kreta.cfg.account === 'parent') {
+  for (const what of ['cases', 'justificationTypes', 'caseTypes']) {
+    await kreta.admin(what).then((l) => console.log(what, 'OK', l.length), (e) => console.log(what, 'HIBA', e.message));
+  }
+}
 for (const [what, query] of Object.entries(queries)) {
   try {
     const list = await kreta.list(what, query);

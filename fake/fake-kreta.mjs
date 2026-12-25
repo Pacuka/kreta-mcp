@@ -63,19 +63,50 @@ const DATA = {
   Feljegyzesek: () => [{ Uid: 'N1', Cim: 'Kamu dicséret', Datum: day(-1), KeszitoTanarNeve: TEACHER, Tartalom: 'Szép munka!' }],
 };
 
+const TYPES = [['ORVOSI', 'Orvosi igazolás'], ['GONDVISELOI', 'Gondviselői igazolás']]
+  .map(([kod, nev], i) => ({ azonosito: i + 1, kod, nev, leiras: nev, rovidNev: nev }));
+const TMGI = { azonosito: 1, kod: 'TMGI', nev: 'Tanulói mulasztás igazolása' };
+
 export function fakeKreta(onRequest = () => {}) {
-  return createServer((req, res) => {
+  const cases = [{
+    azonosito: 901, tipus: TMGI, igazolasTipus: TYPES[1], igazoltTavolletKezdeteDatum: '2026-09-22', igazoltTavolletVegeDatum: '2026-09-22',
+    indoklas: 'Titkos indok', bekuldesDatum: '2026-09-23T06:00:00Z', tanuloOktatasiAzonosito: '72000000000', statusz: { kod: 'ELFOGADVA' },
+    hatarozatLista: [{ dontes: { nev: 'Elfogadva' }, hatarozatDatum: '2026-09-24T10:00:00Z' }],
+  }];
+  const ADMIN = {
+    'adatszotarak/tmgiigazolastipusok': () => TYPES,
+    'adatszotarak/kerelemtipusok': () => [TMGI],
+    'kreta/gyerekemadatok': () => ({ vezetekNev: 'Kamu', keresztNev: 'Diák', oktatasiAzonosito: 72000000000, osztaly: '9.A' }),
+    'ugy/kerelmek': (query) => cases.filter((c) => query.get('isLezartakIs') || c.statusz.kod === 'UJ'),
+  };
+  const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     onRequest(`${req.method} ${url.pathname}`);
     const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     if (req.method === 'POST' && url.pathname === '/connect/token') {
       return send(200, { access_token: jwt(), refresh_token: 'kamu-refresh', expires_in: 1800 });
     }
-    const make = DATA[url.pathname.replace('/ellenorzo/V3/Sajat/', '')];
+    if (req.method === 'POST' && req.headers.authorization && url.pathname.startsWith('/api/v1/')) {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c)).on('end', () => {
+        const body = Buffer.concat(chunks);
+        if (url.pathname.endsWith('/ideiglenesfajlok')) return send(200, { fajlAzonosito: 'kamu-1' });
+        if (!url.pathname.endsWith('/ugy/kerelmek')) return send(404, {});
+        const entry = { ...JSON.parse(body), azonosito: 902 + cases.length, statusz: { kod: 'UJ' }, bekuldesDatum: new Date().toISOString() };
+        cases.push(entry);
+        return send(200, { azonosito: entry.azonosito });
+      });
+      return undefined;
+    }
+    const caseId = url.pathname.match(/^\/api\/v1\/ugy\/kerelmek\/(\d+)$/)?.[1];
+    if (caseId) return send(200, cases.find((c) => String(c.azonosito) === caseId) ?? {});
+    const make = ADMIN[url.pathname.replace('/api/v1/', '')] ?? DATA[url.pathname.replace('/ellenorzo/V3/Sajat/', '')];
     if (req.method !== 'GET' || !make) return send(404, {});
     if (!req.headers.authorization) return send(401, {});
     return send(200, make(url.searchParams));
   });
+  server.cases = cases;
+  return server;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

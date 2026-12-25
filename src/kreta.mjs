@@ -1,5 +1,5 @@
-// KRÉTA access. The only write-like request in here is the token exchange:
-// data can only be read, and only from the paths listed in PATHS.
+// KRÉTA access. Data is read only from the paths listed in PATHS and
+// ADMIN_PATHS. upload() and submitCase() are for submit.mjs, never for the AI.
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,6 +14,15 @@ export const PATHS = {
   notes: BASE + 'Feljegyzesek',
 };
 
+// e-ügyintézés, parents only
+const ADMIN_PATHS = {
+  justificationTypes: '/api/v1/adatszotarak/tmgiigazolastipusok',
+  caseTypes: '/api/v1/adatszotarak/kerelemtipusok',
+  child: '/api/v1/kreta/gyerekemadatok',
+  cases: '/api/v1/ugy/kerelmek',
+};
+const ADMIN = 'https://eugyintezes.e-kreta.hu';
+
 export const IDP = 'https://idp.e-kreta.hu';
 const tokenFile = (name) => join(homedir(), '.config', 'kreta-mcp', name);
 // The official apps' ids: KRÉTA has no public client registration.
@@ -22,12 +31,14 @@ export const ACCOUNTS = {
     role: 'Tanulo',
     clientId: 'kreta-ellenorzo-student-mobile-ios',
     redirectUri: 'https://mobil.e-kreta.hu/ellenorzo-student/prod/oauthredirect',
+    scope: 'openid offline_access kreta-ellenorzo-webapi.public',
     file: tokenFile('live.token.json'),
   },
   parent: {
     role: 'Gondviselo',
     clientId: 'kreta-ellenorzo-guardian-mobile-android',
     redirectUri: 'https://mobil.e-kreta.hu/ellenorzo-guardian/prod/oauthredirect',
+    scope: 'openid offline_access kreta-ellenorzo-webapi.public kreta-eugyintezes-webapi.public kreta-fileservice-webapi.public',
     file: tokenFile('parent.token.json'),
   },
 };
@@ -45,7 +56,7 @@ export function config(env = process.env) {
   if (!['127.0.0.1', 'localhost'].includes(new URL(host).hostname)) {
     throw new Error('A kamu szerver csak ezen a gépen futhat (127.0.0.1).');
   }
-  return { mode: 'fake', host };
+  return { mode: 'fake', host, account: env.KRETA_ACCOUNT === 'parent' ? 'parent' : 'student' };
 }
 
 export function claims(jwt) {
@@ -120,7 +131,7 @@ export class Kreta {
 
   async #token() {
     if (this.cfg.mode === 'live') return (await loadTokens(this.tokenFile)).access_token;
-    this.fakeToken ??= (await requestToken(this.cfg.host, { grant_type: 'authorization_code', code: 'diak' })).access_token;
+    this.fakeToken ??= (await requestToken(this.cfg.host, { grant_type: 'authorization_code', code: this.cfg.account === 'parent' ? 'szulo' : 'diak' })).access_token;
     return this.fakeToken;
   }
 
@@ -154,14 +165,66 @@ export class Kreta {
     return this.#read(`${PATHS.homework}/${encodeURIComponent(uid)}`);
   }
 
-  async #read(path, query = {}) {
+  /** One of ADMIN_PATHS. */
+  async admin(what, query = {}) {
+    this.#parentOnly();
+    if (!Object.hasOwn(ADMIN_PATHS, what)) throw new Error('Ismeretlen adat.');
+    const body = await this.#read(ADMIN_PATHS[what], query, true);
+    if (what === 'child' ? !body?.vezetekNev : !Array.isArray(body)) throw new Error('A KRÉTA váratlan választ adott.');
+    return body;
+  }
+
+  caseDetail(id) {
+    this.#parentOnly();
+    if (!/^[\w-]+$/.test(String(id))) throw new Error('Érvénytelen azonosító.');
+    return this.#read(`${ADMIN_PATHS.cases}/${id}`, {}, true);
+  }
+
+  #parentOnly() {
+    if (this.cfg.account !== 'parent') throw new Error('Az ügyintézés csak szülői fiókkal érhető el.');
+  }
+
+  #adminHost() {
+    return this.cfg.mode === 'fake' ? this.cfg.host : ADMIN;
+  }
+
+  /** Puts a file into KRÉTA's temporary storage; returns its id. */
+  async upload(name, bytes) {
+    this.#parentOnly();
+    const form = new FormData();
+    form.append('fajl', new Blob([bytes]), encodeURIComponent(name));
+    const res = await fetch(`${this.#adminHost()}/api/v1/ideiglenesfajlok`, {
+      method: 'POST', headers: this.#headers(await this.#token()), body: form, redirect: 'error', signal: AbortSignal.timeout(180_000),
+    }).catch(() => null);
+    const json = res?.ok ? await res.json().catch(() => null) : null;
+    const id = json?.fajlAzonosito ?? json?.fajlId;
+    if (!id) throw new Error('Nem sikerült feltölteni a fájlt. Az igazolást nem küldtem el.');
+    return String(id);
+  }
+
+  /** Sent once, never retried. null = no answer, it may have arrived. */
+  async submitCase(body) {
+    this.#parentOnly();
+    try {
+      const res = await fetch(this.#adminHost() + ADMIN_PATHS.cases, {
+        method: 'POST', headers: { ...this.#headers(await this.#token()), 'content-type': 'application/json' },
+        body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(TIMEOUT),
+      });
+      return { status: res.status, body: await res.text() };
+    } catch {
+      return null;
+    }
+  }
+
+  async #read(path, query = {}, admin = false) {
     try {
       let token = await this.#token();
       const exp = claims(token).exp;
       if (exp && exp * 1000 < Date.now() + 30_000) token = await this.#refresh(token);
-      let res = await this.#get(path, query, token);
-      if (res.status === 401) res = await this.#get(path, query, await this.#refresh(token));
+      let res = await this.#get(path, query, token, admin);
+      if (res.status === 401) res = await this.#get(path, query, await this.#refresh(token), admin);
       if (res.status === 401) throw new Error(LOGIN_AGAIN);
+      if (res.status === 403 && admin) throw new Error('Ehhez a belépéshez nincs ügyintézési jog. Lépj be újra: npm run login:parent');
       if (!res.ok) throw new Error(`A KRÉTA hibát adott (HTTP ${res.status}).`);
       return await res.json();
     } catch (e) {
@@ -175,12 +238,16 @@ export class Kreta {
     }
   }
 
-  #get(path, query, token) {
-    const host = this.cfg.mode === 'fake' ? this.cfg.host : schoolHost(claims(token)['kreta:institute_code']);
+  #headers(token) {
+    return { authorization: `Bearer ${token}`, 'user-agent': 'kreta-mcp/0.1' };
+  }
+
+  #get(path, query, token, admin) {
+    const host = admin ? this.#adminHost() : this.cfg.mode === 'fake' ? this.cfg.host : schoolHost(claims(token)['kreta:institute_code']);
     const url = new URL(host + path);
     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
     return fetch(url, {
-      headers: { authorization: `Bearer ${token}`, 'user-agent': 'kreta-mcp/0.1' },
+      headers: this.#headers(token),
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT),
     });

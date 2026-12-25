@@ -2,7 +2,7 @@
   "name": "kreta-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "Read-only MCP server for a student's own KRÉTA data",
+  "description": "MCP server for students and parents: reads KRÉTA data, drafts absence justifications",
   "license": "AGPL-3.0-only",
   "type": "module",
   "engines": { "node": ">=22" },
@@ -11,6 +11,7 @@
     "fake": "node fake/fake-kreta.mjs",
     "login": "node src/login.mjs",
     "login:parent": "node src/login.mjs --parent",
+    "submit": "node src/submit.mjs",
     "check": "node src/check.mjs",
     "test": "node --test"
   },

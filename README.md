@@ -6,11 +6,47 @@ Ezzel a Claude (vagy más, MCP-t ismerő AI) meg tudja nézni a saját (vagy sz�
 - „Hány ötös kell, hogy 3,5 fölött legyek matekból?”
 - „Milyen dogáim lesznek a jövő héten? Csinálj hozzájuk tanulási tervet!”
 
-**Csak olvas:** nincs benne olyan funkció, ami bármit módosítana a KRÉTA-ban. Diák- és szülői fiókkal használható, tanárival nem.
+Diák- és szülői fiókkal használható, tanárival nem.
 
 > Nem hivatalos program, nincs kapcsolata a KRÉTA fejlesztőivel vagy üzemeltetőivel. A belépéshez a hivatalos
 > diák- és szülői app azonosítóját használja, mert nem ismert, hogy lehetne sajátot kérni. A KRÉTA változása miatt bármikor
 > elromolhat. Mindenki a saját felelősségére használja.
+
+## Mit tud?
+
+| Funkció | Diák | Szülő |
+| --- | :-: | :-: |
+| Jegyek és súlyozott átlagok | ✓ | ✓ |
+| Jegytervező: mennyi jegy kell egy adott átlaghoz, mi lenne, ha… | ✓ | ✓ |
+| Órarend, elmaradt és helyettesített órák, tanévrendi események | ✓ | ✓ |
+| Házi feladatok, bejelentett dolgozatok | ✓ | ✓ |
+| Hiányzások, késések, feljegyzések | ✓ | ✓ |
+| E-ügyintézés: az ügyek típusa, állapota és a döntés | | ✓ |
+| Hiányzás igazolása: az AI előkészíti, a szülő küldi be | | ✓ |
+
+Nem tud üzenetet olvasni vagy küldeni, fogadóórára jelentkezni, és semmi mást sem tud módosítani a KRÉTA-ban.
+
+## Hogyan működik?
+
+1. A program a saját gépeden fut, közvetlenül a KRÉTA szervereivel beszél, köztes szerver nincs.
+2. Ugyanazt a mobilos felületet (API-t) használja, mint a hivatalos diák- és szülői app, és azok azonosítójával lép be. Az
+   adatlekérésnél viszont `kreta-mcp` néven mutatkozik be, nem adja ki magát a hivatalos appnak.
+3. Az AI csak a fenti funkciókat hívhatja meg. A választ a program előbb megszűri, és csak a szükséges mezőket adja tovább.
+
+### Hiányzás igazolása
+
+Ez az egyetlen dolog, ami az iskolához is eljut, ezért két lépésből áll:
+
+1. Szülőként megkéred az AI-t, például: „Készíts gondviselői igazolást keddre, mert beteg volt.” Ez csak egy vázlatot ment a
+   gépre.
+2. A szülő a `kreta-mcp` mappában elindítja: `npm run submit`. Itt látja a tanuló nevét, a típust, az időszakot és az
+   indoklást. Az igazolás csak akkor megy el, ha beírja, hogy `KÜLDÉS`.
+
+Az AI-nak nincs olyan funkciója, amivel ő maga beküldhetné. Az orvosi, hivatalos, szolgáltatói és kikérő igazoláshoz fájl is
+kell, ezt a beküldésnél kéri a program, az AI nem kapja meg. A vázlat egy nap után lejár. Ha a KRÉTA nem válaszol, a program
+nem küldi újra magától, hanem szól, hogy nézd meg az ügyek listáját.
+
+**Igazolást csak a gyermek szülője vagy más törvényes képviselője küldhet be, a saját fiókjával.**
 
 ## Mit lát az AI?
 
@@ -20,6 +56,7 @@ Ezzel a Claude (vagy más, MCP-t ismerő AI) meg tudja nézni a saját (vagy sz�
 | órarend, tanórák témája | név, születési adatok, lakcím |
 | házi feladatok, dolgozatok | üzenetek |
 | hiányzások, feljegyzések | a tanárok neve külön adatként |
+| az ügyek állapota és döntése | az ügyek indoklása, csatolmányai, a tanuló azonosítója |
 
 A tanárok által írt szövegekben (például a feljegyzésekben) lehetnek nevek. **Amit az AI lekér, az eljut az AI
 szolgáltatójához is.** Ha ez nem fér bele, ne használd. Ha még nem vagy 18 éves, beszéld meg a szüleiddel, és nézd meg,
@@ -45,10 +82,10 @@ Bekötés a Claude Code-ba (a mappa teljes útvonalával):
 claude mcp add kreta -- node /a/mappa/helye/kreta-mcp/src/index.mjs
 ```
 
-Szülőként a belépés: `npm run login:parent`, a bekötésnél pedig kell még: `-e KRETA_ACCOUNT=parent`. Egy belépés egy
+Szülőként a belépés (a szülő saját fiókjával): `npm run login:parent`, a bekötésnél pedig kell még: `-e KRETA_ACCOUNT=parent`. Egy belépés egy
 gyerek adatait látja.
 
-Ellenőrzés: az `npm run check` csak darabszámokat és mezőneveket ír ki, a jegyeidet nem.
+Ellenőrzés: az `npm run check` (szülőként előtte `KRETA_ACCOUNT=parent`) csak darabszámokat és mezőneveket ír ki, a jegyeidet nem.
 
 ## A belépésed
 

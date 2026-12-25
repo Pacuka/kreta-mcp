@@ -18,7 +18,7 @@ url.search = new URLSearchParams({
   response_type: 'code',
   code_challenge_method: 'S256',
   code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-  scope: 'openid offline_access kreta-ellenorzo-webapi.public',
+  scope: account.scope,
   redirect_uri: account.redirectUri,
   client_id: account.clientId,
   state,
