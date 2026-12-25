@@ -106,6 +106,27 @@ Az `npm run fake` elindít egy kamu KRÉTA-t. A bekötésnél ilyenkor kell még
 
 Tesztek: `npm install`, majd `npm test`
 
+## Home Assistant
+
+Ha az otthoni automatizálásban is használnád a KRÉTA-adatokat, ehhez
+[majorcs](https://github.com/majorcs) készített egy külön bővítményt:
+**[Kreta Home Assistant](https://github.com/majorcs/kreta-homeassistant)** (MIT licenc). Naptárba teszi az órarendet és a
+bejelentett dolgozatokat, és jelzi, hogy ma vagy holnap van-e tanítás. Így például iskolai napokon magától felkapcsolódhat
+reggel a villany.
+
+Önállóan működik, nem kell hozzá a KRÉTA MCP. A kettő együtt is használható: ha a Home Assistant saját
+[MCP-szerverét](https://www.home-assistant.io/integrations/mcp_server/) is bekötöd ugyanabba az AI-ba, kérhetsz ilyet:
+„Nézd meg, mikor kezdek holnap, és állítsd be hozzá az ébresztőfényt.”
+
+Ez tőlünk független projekt, a kódja nincs benne ebben a programban. A KRÉTA-jelszót is elkéri, ezért telepítés előtt
+olvasd el a leírását. A hibáit ott jelentsd, ne itt.
+
+## Köszönet
+
+- [majorcs](https://github.com/majorcs): [Kreta Home Assistant](https://github.com/majorcs/kreta-homeassistant)
+- [CsPS0](https://github.com/CsPS0): [kreta-docs](https://github.com/CsPS0/kreta-docs), a KRÉTA API közösségi leírása (MIT),
+  ez segített az üzenetek címzésénél
+
 ## Licenc
 
 [AGPL-3.0](LICENSE.md)
