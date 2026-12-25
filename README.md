@@ -90,7 +90,12 @@ Ellenőrzés: az `npm run check` (szülőként előtte `KRETA_ACCOUNT=parent`) c
 ## A belépésed
 
 A belépés a saját gépedre kerül, a felhasználói mappádon belül a `.config/kreta-mcp` mappába. **Ezt soha
-ne küldd el senkinek**, mert ezzel más is elérné a KRÉTA-fiókodat. Ha már nem kell a program, töröld ezt a mappát.
+ne küldd el senkinek**, mert ezzel más is elérné a KRÉTA-fiókodat. Ha már nem kell a program, futtasd: `npm run logout`. Ez a KRÉTA-nál is
+érvényteleníti a belépést.
+
+## Adatvédelem
+
+A program készítője semmilyen adatot nem kap meg. A részletek az [adatkezelési tájékoztatóban](PRIVACY.md) vannak.
 
 ## Kipróbálás kitalált adatokkal
 

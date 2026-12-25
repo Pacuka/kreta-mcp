@@ -11,6 +11,7 @@
     "fake": "node fake/fake-kreta.mjs",
     "login": "node src/login.mjs",
     "login:parent": "node src/login.mjs --parent",
+    "logout": "node src/logout.mjs",
     "submit": "node src/submit.mjs",
     "check": "node src/check.mjs",
     "test": "node --test"
